@@ -16,7 +16,7 @@ export function Markdown({ text, className }: { text: string; className?: string
     const li = /^\s*[-*]\s+(.*)$/.exec(line) || /^\s*\d+\.\s+(.*)$/.exec(line);
     if (h) {
       flush();
-      out.push(<h4 key={i} className="font-display text-[13px] font-semibold text-amber-200 mt-4 mb-1 first:mt-0 tracking-wide">{inline(h[2])}</h4>);
+      out.push(<h4 key={i} className="text-[13px] font-semibold text-amber-200 mt-4 mb-1 first:mt-0 tracking-wide">{inline(h[2])}</h4>);
     } else if (li) {
       list.push(<li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 rounded-full bg-amber-400 shrink-0" /><span>{inline(li[1])}</span></li>);
     } else if (!line.trim()) {

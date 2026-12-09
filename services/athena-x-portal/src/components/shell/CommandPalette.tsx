@@ -72,7 +72,7 @@ export function CommandPalette() {
                     const Icon = it.icon;
                     return (
                       <div key={it.id}>
-                        {header && <div className="px-3 pt-3 pb-1.5 text-[9px] font-mono tracking-[0.25em] text-zinc-600 uppercase">{header}</div>}
+                        {header && <div className="px-3 pt-3 pb-1.5 text-[11px] font-medium text-zinc-500">{header}</div>}
                         <button data-idx={i} onMouseEnter={() => setIdx(i)} onClick={it.run} className={cn('w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors', i === idx ? 'bg-amber-400/10 text-white' : 'text-zinc-400')}>
                           <Icon size={15} className={i === idx ? 'text-amber-300' : 'text-zinc-500'} />
                           <span className="text-[13px] flex-1 truncate">{it.label}</span>

@@ -82,7 +82,7 @@ export default function DigitalTwinPage() {
             <SectionLabel>Selected entity</SectionLabel>
             <div className="flex items-center gap-2.5 mt-2">
               <div className={cn('h-9 w-9 rounded-xl grid place-items-center border', m.health === 'critical' ? 'text-rose-300 border-rose-400/30 bg-rose-500/10' : m.health === 'degraded' ? 'text-amber-300 border-amber-400/30 bg-amber-400/10' : 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10')}><Icon size={17} /></div>
-              <div><div className="font-display text-white text-[15px]">{def.name}</div><div className="font-mono text-[10.5px] text-zinc-500">{def.id}</div></div>
+              <div><div className="text-white text-[15px]">{def.name}</div><div className="font-mono text-[10.5px] text-zinc-500">{def.id}</div></div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -94,7 +94,7 @@ export default function DigitalTwinPage() {
               ...(m.iops ? [['IOPS', `${m.iops}/3000`]] : []),
               ['Health', m.health],
             ].map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"><div className="text-[9px] font-mono text-zinc-500 tracking-widest uppercase">{k}</div><div className="font-mono text-[13px] text-white mt-0.5">{v}</div></div>
+              <div key={k} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"><div className="text-[11px] text-zinc-500">{k}</div><div className="font-mono text-[13px] text-white mt-0.5">{v}</div></div>
             ))}
           </div>
           <div>

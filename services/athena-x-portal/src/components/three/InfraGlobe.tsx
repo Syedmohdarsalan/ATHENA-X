@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { SERVICES } from '@/lib/sim';
 import { useAthena } from '@/lib/store';
@@ -27,22 +27,9 @@ function toVec(lat: number, lon: number, r = R) {
   return new THREE.Vector3(r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.cos(theta));
 }
 
-function glowTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.25, 'rgba(255,255,255,.45)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-}
-
 const atmosphereShader = {
   vertexShader: `varying vec3 vNormal; void main(){ vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec3 vNormal; void main(){ float i = pow(clamp(0.62 - dot(vNormal, vec3(0.0,0.0,1.0)), 0.0, 1.0), 2.0); gl_FragColor = vec4(0.98, 0.68, 0.18, 1.0) * i * 0.9; }`,
+  fragmentShader: `varying vec3 vNormal; void main(){ float i = pow(clamp(0.62 - dot(vNormal, vec3(0.0,0.0,1.0)), 0.0, 1.0), 2.0); gl_FragColor = vec4(0.98, 0.68, 0.18, 1.0) * i * 0.35; }`,
 };
 
 function Atmosphere() {
@@ -71,23 +58,23 @@ function Starfield() {
   }, []);
   return (
     <points geometry={geo}>
-      <pointsMaterial size={0.012} color="#fde68a" transparent opacity={0.45} sizeAttenuation depthWrite={false} />
+      <pointsMaterial size={0.01} color="#a1a1aa" transparent opacity={0.35} sizeAttenuation depthWrite={false} />
     </points>
   );
 }
 
-function Arc({ from, to, color, speed, tex }: { from: THREE.Vector3; to: THREE.Vector3; color: string; speed: number; tex: THREE.Texture }) {
+function Arc({ from, to, color, speed }: { from: THREE.Vector3; to: THREE.Vector3; color: string; speed: number }) {
   const curve = useMemo(() => {
     const mid = from.clone().add(to).multiplyScalar(0.5);
-    mid.setLength(R + from.distanceTo(to) * 0.6);
+    mid.setLength(R + from.distanceTo(to) * 0.35);
     return new THREE.QuadraticBezierCurve3(from, mid, to);
   }, [from, to]);
   const line = useMemo(() => {
     const g = new THREE.BufferGeometry().setFromPoints(curve.getPoints(64));
-    const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+    const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 });
     return new THREE.Line(g, m);
   }, [curve, color]);
-  const pulse = useRef<THREE.Sprite>(null);
+  const pulse = useRef<THREE.Mesh>(null);
   const offset = useMemo(() => Math.random(), []);
   useFrame(({ clock }) => {
     if (!pulse.current) return;
@@ -97,42 +84,36 @@ function Arc({ from, to, color, speed, tex }: { from: THREE.Vector3; to: THREE.V
   return (
     <group>
       <primitive object={line} />
-      <sprite ref={pulse} scale={0.16}>
-        <spriteMaterial map={tex} color={color} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
-      </sprite>
+      <mesh ref={pulse}>
+        <sphereGeometry args={[0.014, 8, 8]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
     </group>
   );
 }
 
-function Node({ id, pos, health, tex, label }: { id: string; pos: THREE.Vector3; health: keyof typeof HEALTH_COLOR; tex: THREE.Texture; label: boolean }) {
-  const halo = useRef<THREE.Sprite>(null);
-  const root = useRef<THREE.Group>(null);
-  const labelRef = useRef<HTMLDivElement>(null);
-  const world = useMemo(() => new THREE.Vector3(), []);
+function Node({ pos, health }: { pos: THREE.Vector3; health: keyof typeof HEALTH_COLOR }) {
+  const ring = useRef<THREE.Mesh>(null);
   const color = HEALTH_COLOR[health];
+  const normal = useMemo(() => pos.clone().normalize(), [pos]);
+  const quat = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), [normal]);
   useFrame(({ clock }) => {
-    if (root.current && labelRef.current) {
-      root.current.getWorldPosition(world);
-      labelRef.current.style.opacity = world.z > 0.2 ? '1' : '0';
-    }
-    if (!halo.current) return;
-    const k = health === 'critical' ? 0.75 + Math.sin(clock.elapsedTime * 5) * 0.22 : 0.5 + Math.sin(clock.elapsedTime * 1.5 + pos.x) * 0.05;
-    halo.current.scale.setScalar(k);
+    if (!ring.current) return;
+    // Critical nodes get one slow expanding ring; everything else stays still.
+    const t = health === 'critical' ? (clock.elapsedTime * 0.6) % 1 : 0;
+    ring.current.scale.setScalar(1 + t * 1.6);
+    (ring.current.material as THREE.MeshBasicMaterial).opacity = health === 'critical' ? 0.7 * (1 - t) : 0.35;
   });
   return (
-    <group position={pos} ref={root}>
+    <group position={pos} quaternion={quat}>
       <mesh>
-        <sphereGeometry args={[0.05, 16, 16]} />
-        <meshBasicMaterial color={color} />
+        <circleGeometry args={[0.032, 24]} />
+        <meshBasicMaterial color={color} side={THREE.DoubleSide} />
       </mesh>
-      <sprite ref={halo}>
-        <spriteMaterial map={tex} color={color} transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} />
-      </sprite>
-      {label && (
-        <Html center distanceFactor={5} style={{ pointerEvents: 'none' }} position={[0, 0.16, 0]}>
-          <div ref={labelRef} className="px-2 py-0.5 rounded-md text-[10px] font-mono whitespace-nowrap border transition-opacity duration-300" style={{ color, borderColor: `${color}55`, background: 'rgba(5,6,10,.75)' }}>{id}</div>
-        </Html>
-      )}
+      <mesh ref={ring}>
+        <ringGeometry args={[0.05, 0.058, 32]} />
+        <meshBasicMaterial color={color} transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
     </group>
   );
 }
@@ -142,7 +123,6 @@ const clockRef = { t: 0 };
 function Scene() {
   const group = useRef<THREE.Group>(null);
   const snapshot = useAthena((s) => s.snapshot);
-  const tex = useMemo(() => glowTexture(), []);
   const positions = useMemo(() => Object.fromEntries(SERVICES.map((s) => [s.id, toVec(...PLACEMENT[s.id])])), []);
   const health = Object.fromEntries(snapshot.services.map((s) => [s.id, s.health])) as Record<string, keyof typeof HEALTH_COLOR>;
 
@@ -154,7 +134,7 @@ function Scene() {
     <group ref={group} rotation={[0.18, -0.35, 0]}>
       <mesh>
         <icosahedronGeometry args={[R * 0.995, 4]} />
-        <meshBasicMaterial color="#f59e0b" wireframe transparent opacity={0.07} />
+        <meshBasicMaterial color="#a1a1aa" wireframe transparent opacity={0.06} />
       </mesh>
       <mesh>
         <sphereGeometry args={[R * 0.985, 48, 48]} />
@@ -164,11 +144,11 @@ function Scene() {
       {SERVICES.flatMap((s) =>
         s.dependsOn.map((d) => {
           const hot = health[d] === 'critical' || health[s.id] === 'critical';
-          return <Arc key={`${s.id}-${d}`} from={positions[s.id]} to={positions[d]} color={hot ? '#fb7185' : health[d] === 'degraded' ? '#fbbf24' : '#22d3ee'} speed={hot ? 0.9 : 0.35} tex={tex} />;
+          return <Arc key={`${s.id}-${d}`} from={positions[s.id]} to={positions[d]} color={hot ? '#fb7185' : health[d] === 'degraded' ? '#fbbf24' : '#22d3ee'} speed={hot ? 0.6 : 0.25} />;
         }),
       )}
       {SERVICES.map((s) => (
-        <Node key={s.id} id={s.id} pos={positions[s.id]} health={health[s.id] ?? 'healthy'} tex={tex} label={health[s.id] !== 'healthy' || s.kind === 'gateway'} />
+        <Node key={s.id} pos={positions[s.id]} health={health[s.id] ?? 'healthy'} />
       ))}
     </group>
   );
@@ -176,7 +156,7 @@ function Scene() {
 
 export default function InfraGlobe() {
   return (
-    <Canvas camera={{ position: [0, 0, 4.6], fov: 42 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
+    <Canvas camera={{ position: [0, 0, 4.1], fov: 42 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
       <Atmosphere />
       <Scene />
       <OrbitControls enableZoom={false} enablePan={false} rotateSpeed={0.5} />

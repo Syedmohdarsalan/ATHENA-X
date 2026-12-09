@@ -51,7 +51,7 @@ export default function PredictiveIntelligencePage() {
         ].map((k) => (
           <Panel key={k.label} variants={rise} className="p-5 flex items-center gap-4">
             <div className="p-3 rounded-xl border border-white/[0.07] bg-white/[0.03] text-amber-300"><k.icon size={20} /></div>
-            <div><SectionLabel>{k.label}</SectionLabel><div className="font-display text-2xl text-white mt-1">{k.node}</div><div className="text-[11px] text-zinc-500">{k.sub}</div></div>
+            <div><SectionLabel>{k.label}</SectionLabel><div className="text-2xl text-white mt-1">{k.node}</div><div className="text-[11px] text-zinc-500">{k.sub}</div></div>
           </Panel>
         ))}
       </div>
@@ -59,7 +59,7 @@ export default function PredictiveIntelligencePage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         <Panel variants={rise} className="xl:col-span-2 p-5">
           <SectionLabel>Capacity depletion</SectionLabel>
-          <div className="font-display text-white text-lg mt-1 mb-4">Disk & memory trajectory</div>
+          <div className="text-white text-lg font-semibold mt-0.5 mb-4">Disk & memory trajectory</div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={data} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
@@ -81,10 +81,10 @@ export default function PredictiveIntelligencePage() {
 
         <Panel variants={rise} glow="rose" className="p-5 flex flex-col">
           <SectionLabel>Threat scenarios</SectionLabel>
-          <div className="font-display text-white text-lg mt-1">Outage likelihood · 24h</div>
+          <div className="text-white text-lg font-semibold mt-0.5">Outage likelihood · 24h</div>
           <div className="flex justify-center my-3 relative">
             <RiskGauge value={THREATS[0].risk} />
-            <div className="absolute bottom-1 text-center"><div className="font-display text-3xl text-white"><AnimatedNumber value={THREATS[0].risk} />%</div><div className="text-[10px] font-mono text-zinc-500">highest scenario</div></div>
+            <div className="absolute bottom-1 text-center"><div className="text-3xl text-white"><AnimatedNumber value={THREATS[0].risk} />%</div><div className="text-[10px] font-mono text-zinc-500">highest scenario</div></div>
           </div>
           <div className="space-y-3">
             {THREATS.map((t, i) => (

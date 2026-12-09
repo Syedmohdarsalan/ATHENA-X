@@ -36,6 +36,7 @@ export default function CommandCenterPage() {
   }, []);
 
   const db = snapshot.services.find((s) => s.id === 'database-master-01')!;
+  const stressed = snapshot.services.filter((s) => s.health !== 'healthy').map((s) => s.id);
   const spark = history.slice(-24);
   const t = TABS.find((x) => x.key === tab)!;
 
@@ -63,29 +64,36 @@ export default function CommandCenterPage() {
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-        <Panel variants={rise} glow="cyan" className="xl:col-span-3 h-[380px] sm:h-[440px] overflow-hidden">
-          <div className="absolute top-5 left-5 z-10 pointer-events-none">
-            <SectionLabel>Digital twin · 3D</SectionLabel>
-            <div className="font-display text-white text-lg mt-1">Service constellation</div>
-            <div className="hidden sm:block text-[11px] text-zinc-500 mt-0.5">Arcs are live dependencies. Pulses speed up under stress. Drag to orbit.</div>
+        <Panel variants={rise} glow="cyan" className="xl:col-span-3 p-5 flex flex-col">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <SectionLabel>Digital twin</SectionLabel>
+              <div className="text-white text-lg font-semibold mt-0.5">Service map</div>
+              <div className="hidden sm:block text-[12px] text-zinc-500 mt-0.5">Lines are live dependencies. Drag to rotate.</div>
+            </div>
+            <div className="text-right shrink-0">
+              <SectionLabel>Postgres IOPS</SectionLabel>
+              <div className={cn('font-mono text-xl mt-0.5', (db.iops ?? 0) > 2700 ? 'text-rose-300' : 'text-white')}><AnimatedNumber value={db.iops ?? 0} /> <span className="text-[11px] text-zinc-500">/ 3000</span></div>
+            </div>
           </div>
-          <div className="absolute bottom-5 left-5 z-10 flex gap-3 text-[10px] font-mono text-zinc-400 pointer-events-none">
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-400" />healthy</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-400" />degraded</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-400" />critical</span>
+          <div className="relative h-[280px] sm:h-[320px] my-2"><div className="absolute inset-0"><InfraGlobe /></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.06] text-[12px]">
+            <div className="flex gap-4 text-zinc-400">
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-400" />Healthy</span>
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-400" />Degraded</span>
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-400" />Critical</span>
+            </div>
+            <div className="text-zinc-500 truncate">
+              {stressed.length ? <>Under stress: <span className="font-mono text-zinc-300">{stressed.join(', ')}</span></> : 'All services healthy'}
+            </div>
           </div>
-          <div className="hidden sm:block absolute top-5 right-5 z-10 text-right pointer-events-none">
-            <SectionLabel>Postgres IOPS</SectionLabel>
-            <div className={cn('font-mono text-2xl mt-1', (db.iops ?? 0) > 2700 ? 'text-rose-300' : 'text-white')}><AnimatedNumber value={db.iops ?? 0} /> <span className="text-[11px] text-zinc-500">/ 3000</span></div>
-          </div>
-          <div className="absolute inset-0"><InfraGlobe /></div>
         </Panel>
 
         <Panel variants={rise} className="xl:col-span-2 p-5 flex flex-col min-h-[300px]">
           <div className="flex items-center justify-between mb-4">
             <div>
               <SectionLabel>AI shift briefing</SectionLabel>
-              <div className="font-display text-white text-lg mt-1 flex items-center gap-2"><Sparkles size={16} className="text-amber-300" />Athena says</div>
+              <div className="text-white text-lg font-semibold mt-0.5 flex items-center gap-2"><Sparkles size={16} className="text-amber-300" />Athena says</div>
             </div>
             {brief.state.live !== null && <span className="text-[10px] font-mono text-zinc-500">{brief.state.live ? brief.state.model : 'demo mode'}</span>}
           </div>
@@ -117,7 +125,7 @@ export default function CommandCenterPage() {
               <div className="flex justify-between items-start">
                 <div>
                   <SectionLabel>{k.label}</SectionLabel>
-                  <div className="font-display text-3xl font-semibold text-white mt-2 tracking-tight"><AnimatedNumber value={k.value} decimals={k.decimals} suffix={k.suffix} /></div>
+                  <div className="text-3xl font-semibold text-white mt-2 tracking-tight"><AnimatedNumber value={k.value} decimals={k.decimals} suffix={k.suffix} /></div>
                   <div className="text-[11px] text-zinc-500 mt-1">{k.detail}</div>
                 </div>
                 <div className="p-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03]" style={{ color: toneColor[k.tone] }}><Icon size={18} /></div>
@@ -140,7 +148,7 @@ export default function CommandCenterPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <SectionLabel>Telemetry stream · 3s</SectionLabel>
-              <div className="font-display text-white text-lg mt-1">Live signal</div>
+              <div className="text-white text-lg font-semibold mt-0.5">Live signal</div>
             </div>
             <div className="relative flex gap-1 p-1 rounded-xl border border-white/[0.07] bg-black/30 text-[11px]">
               {TABS.map((x) => (
@@ -167,7 +175,7 @@ export default function CommandCenterPage() {
 
         <Panel variants={rise} className="p-5">
           <SectionLabel>Service matrix</SectionLabel>
-          <div className="font-display text-white text-lg mt-1 mb-3">Fleet status</div>
+          <div className="text-white text-lg font-semibold mt-0.5 mb-3">Fleet status</div>
           <div className="space-y-1">
             {snapshot.services.map((s) => {
               const def = SERVICES.find((d) => d.id === s.id)!;

@@ -18,7 +18,7 @@ export function ToolTrace({ steps, compact = false }: { steps: ToolStep[]; compa
       <AnimatePresence initial={false}>
         {steps.map((s) => (
           <motion.div key={s.id} layout initial={{ opacity: 0, x: -10, height: 0 }} animate={{ opacity: 1, x: 0, height: 'auto' }} className="flex items-start gap-2 text-[11px]">
-            <span className={cn('shrink-0 px-1.5 py-0.5 rounded-md border font-mono text-[9px] tracking-wider uppercase', AGENT_COLOR[s.agent])}>{s.agent}</span>
+            <span className={cn('shrink-0 px-1.5 py-0.5 rounded-md border text-[10.5px] font-medium', AGENT_COLOR[s.agent])}>{s.agent}</span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 font-mono text-zinc-300">
                 {!s.summary ? <Loader2 size={11} className="animate-spin text-amber-300" /> : s.isError ? <AlertTriangle size={11} className="text-rose-400" /> : <Check size={11} className="text-emerald-400" />}

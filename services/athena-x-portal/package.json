@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -24,6 +25,7 @@
     "autoprefixer": "^10.4.0",
     "clsx": "^2.1.1",
     "framer-motion": "^11.0.0",
+    "jose": "^6.3.1",
     "lucide-react": "^1.21.0",
     "next": "^15.0.1",
     "postcss": "^8.4.0",

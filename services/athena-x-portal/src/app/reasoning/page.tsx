@@ -5,6 +5,8 @@ import 'reactflow/dist/style.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Cpu, Play, Square, Compass, ListChecks, ShieldCheck, FlaskConical, Crown, Brain, Timer, Wrench, Coins } from 'lucide-react';
 import { useAthenaRun } from '@/lib/useAthenaRun';
+import { useAthena } from '@/lib/store';
+import { can } from '@/lib/auth/roles';
 import type { AgentRole } from '@/lib/tools';
 import { INCIDENT } from '@/lib/sim';
 import { nodeTypes, type GlowNodeData } from '@/components/flow/GlowNode';
@@ -30,13 +32,15 @@ const ROLE_DESC: Record<AgentRole, string> = {
 
 export default function AgentIntelligencePage() {
   const { state, run, reset } = useAthenaRun();
+  const role = useAthena((s) => s.user?.role);
+  const allowed = can(role, 'ai:investigate');
   const [startedAt, setStartedAt] = useState(0);
   const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('run') === '1') start();
+    if (allowed && new URLSearchParams(window.location.search).get('run') === '1') start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [allowed]);
 
   useEffect(() => { reportRef.current?.scrollTo({ top: reportRef.current.scrollHeight, behavior: 'smooth' }); }, [state.text, state.steps.length]);
 
@@ -84,7 +88,7 @@ export default function AgentIntelligencePage() {
           running ? (
             <button onClick={reset} className="ax-btn-ghost px-4 py-2 text-[12px] flex items-center gap-2"><Square size={13} />Stop</button>
           ) : (
-            <button onClick={start} className="ax-btn-primary px-5 py-2.5 text-[13px] flex items-center gap-2"><Play size={14} />{state.status === 'idle' ? `Investigate ${INCIDENT.id}` : 'Run again'}</button>
+            <button onClick={start} disabled={!allowed} title={allowed ? undefined : 'Needs the Operator role'} className="ax-btn-primary px-5 py-2.5 text-[13px] flex items-center gap-2"><Play size={14} />{state.status === 'idle' ? `Investigate ${INCIDENT.id}` : 'Run again'}</button>
           )
         }
       />
@@ -116,7 +120,7 @@ export default function AgentIntelligencePage() {
 
         <Panel variants={rise} className="xl:col-span-2 p-5 h-[460px] flex flex-col">
           <SectionLabel>Tool trace</SectionLabel>
-          <div className="font-display text-white text-lg mt-1 mb-3">What the agents did</div>
+          <div className="text-white text-lg font-semibold mt-0.5 mb-3">What the agents did</div>
           <div className="flex-1 overflow-y-auto pr-1 space-y-3">
             {state.steps.length === 0 && !running && <div className="text-[12px] text-zinc-500">Every tool call, its owning agent and a one-line result appears here as it happens.</div>}
             <ToolTrace steps={state.steps} />
@@ -134,7 +138,7 @@ export default function AgentIntelligencePage() {
         <div className="flex items-center justify-between mb-3">
           <div>
             <SectionLabel>Root-cause report</SectionLabel>
-            <div className="font-display text-white text-xl mt-1">Supervisor verdict</div>
+            <div className="text-white text-xl font-semibold mt-0.5">Supervisor verdict</div>
           </div>
           {running && <span className="text-[11px] font-mono ax-shimmer-text">streaming…</span>}
         </div>
@@ -143,7 +147,7 @@ export default function AgentIntelligencePage() {
             {state.text ? (
               <motion.div key="r" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><Markdown text={state.text} className="text-[13.5px] leading-relaxed text-zinc-300 max-w-3xl" /></motion.div>
             ) : (
-              <motion.div key="e" className="text-[12.5px] text-zinc-500">{running ? 'Agents are gathering evidence. The report streams in once the supervisor has enough to commit.' : 'No report yet.'}</motion.div>
+              <motion.div key="e" className="text-[12.5px] text-zinc-500">{running ? 'Agents are gathering evidence. The report streams in once the supervisor has enough to commit.' : allowed ? 'No report yet.' : 'Your role is Viewer. Investigations need the Operator role, so ask an admin, or sign in with the demo operator account.'}</motion.div>
             )}
           </AnimatePresence>
           {state.error && <div className="mt-3 text-[12px] text-rose-300 border border-rose-500/20 bg-rose-500/[0.06] rounded-lg px-3 py-2">{state.error}</div>}

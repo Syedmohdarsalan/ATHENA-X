@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { AlertOctagon, DollarSign, Clock, Users, CheckCircle2, FileText, Sparkles, Copy, Check } from 'lucide-react';
 import { useAthena } from '@/lib/store';
 import { useAthenaRun } from '@/lib/useAthenaRun';
+import { can } from '@/lib/auth/roles';
 import { INCIDENT, incidentPhase } from '@/lib/sim';
 import { Panel, PageHeader, SectionLabel, stagger, rise } from '@/components/ui/Panel';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -26,7 +27,8 @@ const STEPS = [
 ];
 
 export default function IncidentCenterPage() {
-  const { snapshot, now } = useAthena();
+  const { snapshot, now, user } = useAthena();
+  const allowed = can(user?.role, 'ai:postmortem');
   const pm = useAthenaRun();
   const [tab, setTab] = useState<'blast' | 'timeline'>('blast');
   const [copied, setCopied] = useState(false);
@@ -36,9 +38,9 @@ export default function IncidentCenterPage() {
   const elapsedSec = Math.max(0, Math.round((phase.progress - 0.15) * 360));
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('postmortem') === '1') pm.run('postmortem');
+    if (allowed && new URLSearchParams(window.location.search).get('postmortem') === '1') pm.run('postmortem');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [allowed]);
 
   const health = Object.fromEntries(snapshot.services.map((s) => [s.id, s]));
 
@@ -61,7 +63,7 @@ export default function IncidentCenterPage() {
         ].map((k) => (
           <Panel key={k.label} variants={rise} glow={k.tone} className="p-5 flex items-center gap-4">
             <div className="p-3 rounded-xl border border-white/[0.07] bg-white/[0.03] text-zinc-300"><k.icon size={20} /></div>
-            <div><SectionLabel>{k.label}</SectionLabel><div className="font-display text-2xl text-white mt-1">{k.node}</div></div>
+            <div><SectionLabel>{k.label}</SectionLabel><div className="text-2xl text-white mt-1">{k.node}</div></div>
           </Panel>
         ))}
       </div>
@@ -69,7 +71,7 @@ export default function IncidentCenterPage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         <Panel variants={rise} className="xl:col-span-2 p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div><SectionLabel>RCA trace</SectionLabel><div className="font-display text-white text-lg mt-1">Failure propagation</div></div>
+            <div><SectionLabel>RCA trace</SectionLabel><div className="text-white text-lg font-semibold mt-0.5">Failure propagation</div></div>
             <div className="flex gap-1 p-1 rounded-xl border border-white/[0.07] bg-black/30 text-[11px]">
               {(['blast', 'timeline'] as const).map((k) => (
                 <button key={k} onClick={() => setTab(k)} className={cn('relative px-3 py-1.5 rounded-lg', tab === k ? 'text-black font-semibold' : 'text-zinc-400 hover:text-white')}>
@@ -89,7 +91,7 @@ export default function IncidentCenterPage() {
                     return (
                       <div key={c.id} className="flex flex-col md:flex-row items-center gap-3 flex-1">
                         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.12 }} className={cn('w-full rounded-2xl border p-3 text-center', root ? 'border-rose-400/40 bg-rose-500/[0.08] shadow-[0_0_30px_rgba(244,63,94,.25)]' : 'border-white/[0.08] bg-white/[0.02]')}>
-                          <div className={cn('text-[9px] font-mono tracking-widest uppercase', root ? 'text-rose-300' : 'text-zinc-500')}>{c.role}</div>
+                          <div className={cn('text-[11px] font-medium', root ? 'text-rose-300' : 'text-zinc-500')}>{c.role}</div>
                           <div className="text-[12px] font-mono text-white mt-1 truncate">{c.id}</div>
                           <div className={cn('text-[11px] font-mono mt-1', m?.health === 'critical' ? 'text-rose-300' : m?.health === 'degraded' ? 'text-amber-300' : 'text-emerald-300')}>{m?.latencyP99}ms · {m?.errorRate}%</div>
                         </motion.div>
@@ -103,7 +105,7 @@ export default function IncidentCenterPage() {
                   })}
                 </div>
                 <div className="rounded-xl border border-white/[0.07] overflow-hidden text-[12px]">
-                  <div className="grid grid-cols-4 px-4 py-2 bg-white/[0.03] text-[9px] font-mono tracking-widest text-zinc-500 uppercase"><span>Component</span><span>Owner</span><span>CPU</span><span>State</span></div>
+                  <div className="grid grid-cols-4 px-4 py-2 bg-white/[0.03] text-[11px] font-medium text-zinc-500"><span>Component</span><span>Owner</span><span>CPU</span><span>State</span></div>
                   {INCIDENT.blastRadius.map((id) => {
                     const m = health[id];
                     return (
@@ -133,7 +135,7 @@ export default function IncidentCenterPage() {
 
         <Panel variants={rise} glow="emerald" className="p-5 flex flex-col">
           <SectionLabel>Remediation blueprint</SectionLabel>
-          <div className="font-display text-white text-lg mt-1 mb-4">Self-healing plan</div>
+          <div className="text-white text-lg font-semibold mt-0.5 mb-4">Self-healing plan</div>
           <div className="space-y-4 flex-1">
             {STEPS.map((s) => {
               const done = phase.progress >= s.at && phase.stage !== 'nominal';
@@ -152,12 +154,12 @@ export default function IncidentCenterPage() {
 
       <Panel variants={rise} className="p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div><SectionLabel>Generative postmortem</SectionLabel><div className="font-display text-white text-xl mt-1 flex items-center gap-2"><FileText size={18} className="text-amber-300" />Blameless write-up</div></div>
+          <div><SectionLabel>Generative postmortem</SectionLabel><div className="text-white text-xl font-semibold mt-0.5 flex items-center gap-2"><FileText size={18} className="text-amber-300" />Blameless write-up</div></div>
           <div className="flex gap-2">
             {pm.state.text && pm.state.status === 'done' && (
               <button onClick={() => { navigator.clipboard.writeText(pm.state.text); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="ax-btn-ghost px-3 py-2 text-[12px] flex items-center gap-1.5">{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Copied' : 'Copy Markdown'}</button>
             )}
-            <button disabled={pm.state.status === 'running'} onClick={() => pm.run('postmortem')} className="ax-btn-primary px-4 py-2 text-[12px] flex items-center gap-1.5"><Sparkles size={13} />{pm.state.status === 'running' ? 'Writing…' : pm.state.text ? 'Regenerate' : 'Generate with AI'}</button>
+            <button disabled={!allowed || pm.state.status === 'running'} title={allowed ? undefined : 'Needs the Operator role'} onClick={() => pm.run('postmortem')} className="ax-btn-primary px-4 py-2 text-[12px] flex items-center gap-1.5"><Sparkles size={13} />{pm.state.status === 'running' ? 'Writing…' : pm.state.text ? 'Regenerate' : 'Generate with AI'}</button>
           </div>
         </div>
         {pm.state.steps.length > 0 && <div className="mb-4 rounded-xl border border-white/[0.06] bg-black/30 p-3"><ToolTrace steps={pm.state.steps} /></div>}

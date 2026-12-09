@@ -1,6 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import { clusterSnapshot } from './sim';
+import type { SessionUser } from './auth/roles';
 
 type Snapshot = ReturnType<typeof clusterSnapshot>;
 
@@ -9,6 +10,8 @@ interface UIState {
   snapshot: Snapshot;
   history: { t: number; health: number; rps: number; latency: number; errors: number }[];
   paletteOpen: boolean;
+  user: SessionUser | null;
+  setUser: (u: SessionUser | null) => void;
   copilotOpen: boolean;
   copilotDraft: string | null;
   tick: () => void;
@@ -37,6 +40,8 @@ export const useAthena = create<UIState>((set, get) => ({
   snapshot: clusterSnapshot(initialNow),
   history: seedHistory(initialNow),
   paletteOpen: false,
+  user: null,
+  setUser: (user) => set({ user }),
   copilotOpen: false,
   copilotDraft: null,
   tick: () => {

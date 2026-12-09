@@ -1,9 +1,10 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, Sparkles, Menu, X, Lock, Bell } from 'lucide-react';
+import { Search, Sparkles, Menu, X, Lock, Bell, LogOut } from 'lucide-react';
+import { ROLE_LABEL } from '@/lib/auth/roles';
 import { useAthena } from '@/lib/store';
 import { NAV } from './nav';
 import { AthenaMark } from './Logo';
@@ -13,15 +14,46 @@ import { CopilotPanel } from '../copilot/CopilotPanel';
 import { cn } from '@/lib/cn';
 
 const STAGE_STYLE: Record<string, { label: string; cls: string; dot: string }> = {
-  nominal: { label: 'ALL SYSTEMS NOMINAL', cls: 'text-emerald-300 border-emerald-400/25 bg-emerald-400/[0.06]', dot: 'bg-emerald-400' },
-  building: { label: 'ANOMALY BUILDING', cls: 'text-amber-300 border-amber-400/25 bg-amber-400/[0.06]', dot: 'bg-amber-400' },
-  critical: { label: 'P1 · INC-8821 ACTIVE', cls: 'text-rose-300 border-rose-400/30 bg-rose-500/[0.08]', dot: 'bg-rose-400' },
-  remediating: { label: 'SELF-HEALING IN PROGRESS', cls: 'text-cyan-300 border-cyan-400/25 bg-cyan-400/[0.06]', dot: 'bg-cyan-400' },
-  recovered: { label: 'RECOVERED · VERIFYING', cls: 'text-emerald-300 border-emerald-400/25 bg-emerald-400/[0.06]', dot: 'bg-emerald-400' },
+  nominal: { label: 'All systems nominal', cls: 'text-emerald-300 border-emerald-400/25 bg-emerald-400/[0.06]', dot: 'bg-emerald-400' },
+  building: { label: 'Anomaly building', cls: 'text-amber-300 border-amber-400/25 bg-amber-400/[0.06]', dot: 'bg-amber-400' },
+  critical: { label: 'P1 · INC-8821 active', cls: 'text-rose-300 border-rose-400/30 bg-rose-500/[0.08]', dot: 'bg-rose-400' },
+  remediating: { label: 'Self-healing in progress', cls: 'text-cyan-300 border-cyan-400/25 bg-cyan-400/[0.06]', dot: 'bg-cyan-400' },
+  recovered: { label: 'Recovered · verifying', cls: 'text-emerald-300 border-emerald-400/25 bg-emerald-400/[0.06]', dot: 'bg-emerald-400' },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === '/login') {
+    return (
+      <>
+        <div className="ax-backdrop" aria-hidden><div className="blob b1" /><div className="blob b2" /><div className="grid" /></div>
+        <div className="relative z-10 h-screen w-screen overflow-y-auto">{children}</div>
+      </>
+    );
+  }
+  return <Console>{children}</Console>;
+}
+
+function Console({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, setUser } = useAthena();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/me').then((r) => r.json()).then((d) => {
+      if (d.user) setUser(d.user);
+      else router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const signOut = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+    sessionStorage.clear();
+    router.replace('/login');
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { tick, snapshot, setPalette, openCopilot, copilotOpen, closeCopilot } = useAthena();
   const [live, setLive] = useState<{ live: boolean; model: string } | null>(null);
@@ -66,8 +98,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <AthenaMark size={30} />
               </motion.div>
               <div className="leading-none">
-                <div className="font-display font-semibold text-[15px] tracking-[0.12em] text-white">ATHENA<span className="text-amber-400">-X</span></div>
-                <div className="text-[9px] font-mono text-zinc-500 tracking-[0.3em] mt-1">RELIABILITY OS</div>
+                <div className="font-semibold text-[15px] tracking-tight text-white">Athena<span className="text-amber-400">-X</span></div>
+                <div className="text-[11px] text-zinc-500 mt-0.5">Reliability OS</div>
               </div>
             </Link>
           </div>
@@ -79,13 +111,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <motion.div key={snapshot.stage} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className={cn('hidden lg:flex items-center gap-2 border px-2.5 py-1 rounded-full text-[10px] font-mono tracking-wider', stage.cls)}>
+            <motion.div key={snapshot.stage} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className={cn('hidden lg:flex items-center gap-2 border px-2.5 py-1 rounded-full text-[11px] font-medium', stage.cls)}>
               <span className="relative flex h-1.5 w-1.5"><span className={cn('absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping', stage.dot)} /><span className={cn('relative inline-flex rounded-full h-1.5 w-1.5', stage.dot)} /></span>
               {stage.label}
             </motion.div>
             {live && (
-              <span title={live.live ? `Live LLM: ${live.model}` : 'No ANTHROPIC_API_KEY set: AI runs a scripted demo over the twin'} className={cn('hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-mono border', live.live ? 'text-amber-200 border-amber-400/30 bg-amber-400/10' : 'text-zinc-400 border-white/10 bg-white/[0.03]')}>
-                <Sparkles size={11} /> {live.live ? 'CLAUDE LIVE' : 'AI DEMO MODE'}
+              <span title={live.live ? `Live LLM: ${live.model}` : 'No ANTHROPIC_API_KEY set: AI runs a scripted demo over the twin'} className={cn('hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border', live.live ? 'text-amber-200 border-amber-400/30 bg-amber-400/10' : 'text-zinc-400 border-white/10 bg-white/[0.03]')}>
+                <Sparkles size={11} /> {live.live ? 'Claude live' : 'AI demo mode'}
               </span>
             )}
             <button className="relative p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5" aria-label="Notifications">
@@ -95,6 +127,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => openCopilot()} className="ax-btn-primary px-3.5 py-2 text-[12px] flex items-center gap-1.5">
               <Sparkles size={14} /> <span className="hidden sm:inline">Ask Athena</span>
             </button>
+            {user && (
+              <div className="relative">
+                <button onClick={() => setMenuOpen((v) => !v)} aria-label="Account menu" className="h-9 w-9 rounded-full border border-white/10 bg-white/[0.04] text-[12px] font-semibold text-zinc-200 hover:border-amber-400/40">
+                  {user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                </button>
+                <AnimatePresence>
+                  {menuOpen && (
+                    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className="absolute right-0 mt-2 w-60 rounded-xl border border-white/10 bg-[#0b0c12] shadow-xl p-1.5 z-50">
+                      <div className="px-3 py-2.5">
+                        <div className="text-[13px] text-white font-medium">{user.name}</div>
+                        <div className="text-[12px] text-zinc-500 truncate">{user.email}</div>
+                        <span className="inline-block mt-2 text-[11px] px-2 py-0.5 rounded-md border border-amber-400/25 text-amber-300 bg-amber-400/10">{ROLE_LABEL[user.role]}</span>
+                      </div>
+                      <button onClick={signOut} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] text-zinc-300 hover:bg-white/5"><LogOut size={14} />Sign out</button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         </header>
 
@@ -104,7 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
 
           <aside className={cn('fixed md:relative inset-y-0 left-0 top-16 md:top-0 w-[248px] shrink-0 border-r border-white/[0.06] bg-black/60 md:bg-black/20 backdrop-blur-xl flex flex-col py-5 z-30 transition-transform duration-300 md:translate-x-0', sidebarOpen ? 'translate-x-0' : '-translate-x-full')}>
-            <div className="px-6 mb-3 text-[9px] font-mono tracking-[0.3em] text-zinc-600">OPERATIONS</div>
+            <div className="px-6 mb-2 text-[11px] font-medium text-zinc-500">Operations</div>
             <nav className="flex-1 flex flex-col gap-0.5 px-3">
               {NAV.map((item) => {
                 const active = pathname === item.route;
@@ -128,8 +179,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="mx-3 mb-3 p-3 rounded-xl border border-white/[0.06] bg-white/[0.02]">
-              <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-2">
-                <span>CLUSTER HEALTH</span>
+              <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-2">
+                <span>Cluster health</span>
                 <span className="text-white">{snapshot.healthScore.toFixed(2)}%</span>
               </div>
               <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">

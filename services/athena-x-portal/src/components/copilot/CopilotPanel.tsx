@@ -65,7 +65,7 @@ export function CopilotPanel() {
               <div className="flex items-center gap-3">
                 <div className="relative"><div className="absolute inset-0 blur-md bg-amber-400/40 rounded-full" /><AthenaMark size={26} /></div>
                 <div>
-                  <div className="font-display text-[14px] font-semibold text-white">Athena Copilot</div>
+                  <div className="text-[14px] font-semibold text-white">Athena Copilot</div>
                   <div className="text-[10px] font-mono text-zinc-500">supervisor agent · grounded in the live twin</div>
                 </div>
               </div>
@@ -78,7 +78,7 @@ export function CopilotPanel() {
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
               {turns.length === 0 && !busy && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="pt-6">
-                  <div className="font-display text-xl text-white mb-1">What do you need, operator?</div>
+                  <div className="text-xl text-white mb-1">What do you need, operator?</div>
                   <p className="text-[12.5px] text-zinc-500 mb-5">I call the twin's tools (snapshot, metrics, dependency graph, runbooks, OPA policy, dry-run) and answer from what they return.</p>
                   <div className="grid gap-2">
                     {SUGGESTIONS.map((s, i) => (
@@ -126,7 +126,7 @@ export function AssistantBlock({ run }: { run: RunState }) {
       </div>
       {run.reasoning && (
         <button onClick={() => setShowReasoning((v) => !v)} className="flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-300">
-          <Brain size={12} /> {thinking ? <span className="ax-shimmer-text">Reasoning…</span> : showReasoning ? 'Hide reasoning' : 'Show reasoning'}
+          <Brain size={12} /> {thinking ? <span>Reasoning…</span> : showReasoning ? 'Hide reasoning' : 'Show reasoning'}
         </button>
       )}
       {showReasoning && run.reasoning && <div className="text-[11.5px] text-zinc-500 italic border-l border-white/10 pl-3 whitespace-pre-wrap">{run.reasoning}</div>}

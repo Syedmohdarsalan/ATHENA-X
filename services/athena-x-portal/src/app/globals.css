@@ -18,7 +18,7 @@
 
 /* ---------- Ambient background ---------- */
 .ax-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.ax-backdrop .blob { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: .5; mix-blend-mode: screen; }
+.ax-backdrop .blob { position: absolute; border-radius: 9999px; filter: blur(110px); opacity: .22; mix-blend-mode: screen; }
 .ax-backdrop .b1 { width: 46vw; height: 46vw; left: -12vw; top: -18vw; background: radial-gradient(circle, rgb(var(--ax-amber) / .30), transparent 65%); animation: drift1 26s ease-in-out infinite; }
 .ax-backdrop .b2 { width: 40vw; height: 40vw; right: -10vw; top: 10vh; background: radial-gradient(circle, rgb(var(--ax-cyan) / .18), transparent 65%); animation: drift2 32s ease-in-out infinite; }
 .ax-backdrop .b3 { width: 50vw; height: 50vw; left: 25vw; bottom: -30vw; background: radial-gradient(circle, rgb(168 85 247 / .14), transparent 65%); animation: drift1 38s ease-in-out infinite reverse; }
@@ -54,7 +54,7 @@
 .ax-panel[data-glow='rose'] { --glow: var(--ax-rose); }
 .ax-panel[data-glow='emerald'] { --glow: var(--ax-emerald); }
 
-.ax-ring { box-shadow: 0 0 0 1px rgb(var(--ax-amber) / .25), 0 0 24px rgb(var(--ax-amber) / .25); animation: ringpulse 3.2s ease-in-out infinite; }
+.ax-ring { box-shadow: 0 0 0 1px rgb(var(--ax-amber) / .18); }
 @keyframes ringpulse { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
 
 .ax-title { background: linear-gradient(100deg, #fff 30%, #fde68a 60%, #fff 85%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
@@ -66,11 +66,11 @@
 
 .ax-btn-primary {
   position: relative; overflow: hidden; border-radius: 12px; font-weight: 600; color: #0b0b0f;
-  background: linear-gradient(135deg, #fde68a, #f59e0b 55%, #d97706);
-  box-shadow: 0 0 0 1px rgb(253 230 138 / .4) inset, 0 8px 30px -8px rgb(var(--ax-amber) / .7);
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 0 1px rgb(253 230 138 / .35) inset, 0 4px 14px -6px rgb(var(--ax-amber) / .45);
   transition: transform .2s, box-shadow .2s;
 }
-.ax-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgb(253 230 138 / .6) inset, 0 12px 40px -8px rgb(var(--ax-amber) / .9); }
+.ax-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgb(253 230 138 / .5) inset, 0 6px 18px -6px rgb(var(--ax-amber) / .55); }
 .ax-btn-primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .55) 50%, transparent 65%); transform: translateX(-120%); transition: transform .8s; }
 .ax-btn-primary:hover::after { transform: translateX(120%); }
 .ax-btn-primary:disabled { opacity: .6; cursor: not-allowed; transform: none; }

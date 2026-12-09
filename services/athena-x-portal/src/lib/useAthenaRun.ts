@@ -38,7 +38,14 @@ export function useAthenaRun() {
         body: JSON.stringify({ mode, messages }),
         signal: ac.signal,
       });
-      if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return finalText;
+      }
+      if (!res.ok || !res.body) {
+        const msg = await res.json().then((d) => d.error).catch(() => null);
+        throw new Error(msg || `Request failed (${res.status})`);
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';

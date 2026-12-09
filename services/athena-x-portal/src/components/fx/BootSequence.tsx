@@ -46,7 +46,7 @@ export function BootSequence() {
               <div className="absolute inset-0 blur-2xl bg-amber-400/30 rounded-full" />
               <AthenaMark size={84} draw />
             </motion.div>
-            <motion.div initial={{ opacity: 0, letterSpacing: '0.6em' }} animate={{ opacity: 1, letterSpacing: '0.28em' }} transition={{ delay: 0.3, duration: 1 }} className="font-display text-2xl font-semibold text-white">
+            <motion.div initial={{ opacity: 0, letterSpacing: '0.6em' }} animate={{ opacity: 1, letterSpacing: '0.28em' }} transition={{ delay: 0.3, duration: 1 }} className="text-2xl font-semibold text-white">
               ATHENA<span className="text-amber-400">-X</span>
             </motion.div>
             <div className="w-full font-mono text-[11px] text-zinc-500 space-y-1.5 h-[96px]">

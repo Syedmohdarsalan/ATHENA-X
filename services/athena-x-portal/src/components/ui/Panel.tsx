@@ -31,7 +31,7 @@ export const rise = {
 };
 
 export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn('text-[10px] uppercase tracking-[0.22em] text-zinc-500 font-semibold font-mono', className)}>{children}</span>;
+  return <span className={cn('text-[12px] font-medium text-zinc-500', className)}>{children}</span>;
 }
 
 export function PageHeader({ icon: Icon, eyebrow, title, subtitle, right, tone = 'amber' }: { icon: React.ComponentType<{ size?: number; className?: string }>; eyebrow: string; title: string; subtitle: string; right?: React.ReactNode; tone?: 'amber' | 'rose' | 'cyan' }) {
@@ -45,7 +45,7 @@ export function PageHeader({ icon: Icon, eyebrow, title, subtitle, right, tone =
         </div>
         <div>
           <SectionLabel>{eyebrow}</SectionLabel>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight leading-tight ax-title">{title}</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight leading-tight">{title}</h1>
           <p className="text-[13px] text-zinc-400 mt-1 max-w-2xl">{subtitle}</p>
         </div>
       </div>
