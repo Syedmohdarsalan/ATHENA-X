@@ -1,194 +1,165 @@
 'use client';
-
-import React, { useState } from 'react';
-import ReactFlow, { 
-  Background, 
-  Controls, 
-  Node, 
-  Edge 
-} from 'reactflow';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ReactFlow, { Background, type Edge, type Node } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  ResponsiveContainer 
-} from 'recharts';
-import { 
-  Cpu, 
-  Clock, 
-  AlertCircle, 
-  MessageSquareCode, 
-  TrendingUp, 
-  Target 
-} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Cpu, Play, Square, Compass, ListChecks, ShieldCheck, FlaskConical, Crown, Brain, Timer, Wrench, Coins } from 'lucide-react';
+import { useAthenaRun } from '@/lib/useAthenaRun';
+import type { AgentRole } from '@/lib/tools';
+import { INCIDENT } from '@/lib/sim';
+import { nodeTypes, type GlowNodeData } from '@/components/flow/GlowNode';
+import { Panel, PageHeader, SectionLabel, stagger, rise } from '@/components/ui/Panel';
+import { Markdown } from '@/components/ui/Markdown';
+import { ToolTrace } from '@/components/copilot/ToolTrace';
 
-const agentNodes: Node[] = [
-  { 
-    id: 'super', 
-    data: { label: 'Supervisor Agent' }, 
-    position: { x: 250, y: 0 },
-    style: { background: '#d97706', border: '1px solid #fbbf24', color: '#fff', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' } 
-  },
-  { 
-    id: 'explore', 
-    data: { label: 'Explorer Agent' }, 
-    position: { x: 100, y: 100 },
-    style: { background: '#18181b', border: '1px solid #3f3f46', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: 'plan', 
-    data: { label: 'Planner Agent' }, 
-    position: { x: 400, y: 100 },
-    style: { background: '#18181b', border: '1px solid #3f3f46', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: 'execute', 
-    data: { label: 'Executor Agent' }, 
-    position: { x: 100, y: 200 },
-    style: { background: '#18181b', border: '1px solid #3f3f46', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: 'verify', 
-    data: { label: 'Verifier Agent' }, 
-    position: { x: 400, y: 200 },
-    style: { background: '#18181b', border: '1px solid #10b981', color: '#a7f3d0', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' } 
-  }
+const ROLES: { id: AgentRole; tone: GlowNodeData['tone']; icon: GlowNodeData['icon']; sub: string; x: number; y: number }[] = [
+  { id: 'Supervisor', tone: 'amber', icon: Crown, sub: 'plans · decides · reports', x: 210, y: 0 },
+  { id: 'Explorer', tone: 'cyan', icon: Compass, sub: 'snapshot · graph · metrics', x: 0, y: 150 },
+  { id: 'Planner', tone: 'violet', icon: ListChecks, sub: 'runbook search', x: 420, y: 150 },
+  { id: 'Executor', tone: 'rose', icon: ShieldCheck, sub: 'OPA policy gate', x: 0, y: 300 },
+  { id: 'Verifier', tone: 'emerald', icon: FlaskConical, sub: 'twin dry-run', x: 420, y: 300 },
 ];
 
-const agentEdges: Edge[] = [
-  { id: 'es-exp', source: 'super', target: 'explore', animated: true, style: { stroke: '#eab308' } },
-  { id: 'ee-plan', source: 'explore', target: 'plan', animated: true, style: { stroke: '#71717a' } },
-  { id: 'ep-exe', source: 'plan', target: 'execute', animated: true, style: { stroke: '#71717a' } },
-  { id: 'ex-ver', source: 'execute', target: 'verify', animated: true, style: { stroke: '#10b981' } }
-];
-
-// Historical confidence scores during analysis steps
-const confidenceData = [
-  { step: 'T0 (Alert)', val: 32 },
-  { step: 'T1 (Graph Parse)', val: 58 },
-  { step: 'T2 (Metrics Match)', val: 78 },
-  { step: 'T3 (Runbook Read)', val: 86 },
-  { step: 'T4 (Shield Verified)', val: 94 },
-  { step: 'T5 (Action Success)', val: 98 },
-];
+const ROLE_DESC: Record<AgentRole, string> = {
+  Supervisor: 'Claude itself: decomposes the incident, chooses which specialist tool to call next, and writes the final report.',
+  Explorer: 'Reads the digital twin: cluster snapshot, dependency graph and metric time series.',
+  Planner: 'Searches the runbook library and ranks remediations by fit and historical success.',
+  Executor: 'Evaluates the chosen action against OPA policies. Nothing runs without an allow.',
+  Verifier: 'Dry-runs the action in the twin and projects recovery before anyone touches production.',
+};
 
 export default function AgentIntelligencePage() {
-  const [selectedAgent, setSelectedAgent] = useState('Supervisor');
+  const { state, run, reset } = useAthenaRun();
+  const [startedAt, setStartedAt] = useState(0);
+  const reportRef = useRef<HTMLDivElement>(null);
 
-  const agentsList = [
-    { name: 'Supervisor Agent', desc: 'Decomposes incident alerts, orchestrates target swarms, makes final execution choices.', status: 'IDLE' },
-    { name: 'Explorer Agent', desc: 'Queries Neo4j Knowledge Graph schemas to isolate structural dependency routes.', status: 'IDLE' },
-    { name: 'Planner Agent', desc: 'Queries Qdrant Vector databases to match runbooks, proposing recovery routes.', status: 'IDLE' },
-    { name: 'Executor Agent', desc: 'Validates script actions against OPA Shield files, invoking AWS/K8s operators.', status: 'IDLE' },
-    { name: 'Verifier Agent', desc: 'Monitors real-time digital twin state buffers post-execution to verify recovery.', status: 'MONITORING' },
-  ];
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('run') === '1') start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { reportRef.current?.scrollTo({ top: reportRef.current.scrollHeight, behavior: 'smooth' }); }, [state.text, state.steps.length]);
+
+  function start() {
+    setStartedAt(Date.now());
+    run('investigate');
+  }
+
+  const counts = useMemo(() => {
+    const c: Partial<Record<AgentRole, number>> = {};
+    state.steps.forEach((s) => { c[s.agent] = (c[s.agent] ?? 0) + 1; });
+    return c;
+  }, [state.steps]);
+
+  const visitedKey = state.visited.join(',');
+  const countKey = JSON.stringify(counts);
+  const nodes: Node<GlowNodeData>[] = useMemo(() => ROLES.map((r) => ({
+    id: r.id,
+    type: 'glow',
+    position: { x: r.x, y: r.y },
+    data: { label: `${r.id} Agent`, sub: r.sub, tone: r.tone, icon: r.icon, active: state.activeAgent === r.id, done: state.visited.includes(r.id), metric: counts[r.id] ? `${counts[r.id]} tool call${counts[r.id]! > 1 ? 's' : ''}` : undefined },
+  })),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [state.activeAgent, visitedKey, countKey]);
+  const link = (a: AgentRole, b: AgentRole): Edge => {
+    const hot = state.status === 'running' && (state.activeAgent === b || state.activeAgent === a);
+    return { id: `${a}-${b}`, source: a, target: b, animated: hot || state.visited.includes(b), style: { stroke: hot ? '#fbbf24' : state.visited.includes(b) ? 'rgba(251,191,36,.45)' : 'rgba(255,255,255,.12)', strokeWidth: hot ? 2.5 : 1.5 } };
+  };
+  const edges = useMemo(
+    () => [link('Supervisor', 'Explorer'), link('Supervisor', 'Planner'), link('Explorer', 'Executor'), link('Planner', 'Verifier'), link('Supervisor', 'Executor'), link('Supervisor', 'Verifier')],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.activeAgent, visitedKey, state.status],
+  );
+
+  const running = state.status === 'running';
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden font-sans">
-      
-      {/* Topology Navigation bar */}
-      <div className="h-auto md:h-14 border-b border-zinc-800 bg-zinc-950 flex flex-col md:flex-row md:items-center justify-between px-6 py-4 md:py-0 select-none shrink-0 font-mono text-xs gap-4">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2 text-white">
-            <Cpu size={14} className="text-yellow-500" />
-            <span className="font-bold">Agent Orchestration Chamber</span>
-          </div>
-          <span className="text-zinc-700 hidden md:inline">|</span>
-          <div>
-            <span className="text-zinc-400">Session ID:</span>
-            <span className="text-yellow-500 font-bold ml-1">session-8821</span>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-4 flex-wrap">
-          <span className="text-zinc-400">AGENT CONFIDENCE METRIC:</span>
-          <span className="text-emerald-400 font-bold">98.4% [CRITICAL DECISION MATCH]</span>
-        </div>
-      </div>
+    <motion.div variants={stagger} initial="hidden" animate="show" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader
+        icon={Cpu}
+        eyebrow="LLM agent swarm · session-8821"
+        title="Agent Intelligence"
+        subtitle="A Claude supervisor drives four specialist roles through real tool calls against the digital twin. Watch the swarm reason, gate and verify a fix in real time."
+        right={
+          running ? (
+            <button onClick={reset} className="ax-btn-ghost px-4 py-2 text-[12px] flex items-center gap-2"><Square size={13} />Stop</button>
+          ) : (
+            <button onClick={start} className="ax-btn-primary px-5 py-2.5 text-[13px] flex items-center gap-2"><Play size={14} />{state.status === 'idle' ? `Investigate ${INCIDENT.id}` : 'Run again'}</button>
+          )
+        }
+      />
 
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        
-        {/* React Flow Chamber */}
-        <div className="flex-1 h-[350px] md:h-full bg-[#050507] relative border-b md:border-b-0 md:border-r border-zinc-800 min-h-[300px]">
-          <div className="absolute top-4 left-4 z-10 bg-zinc-950/90 border border-zinc-800 p-3 rounded-md max-w-xs text-xs shadow-lg">
-            <h4 className="font-bold text-white mb-1">State Machine Flow</h4>
-            <p className="text-zinc-400 text-[11px] leading-relaxed">
-              LangGraph workflow rendering. Active green/yellow paths represent resolved pathways in the current incident transaction execution.
-            </p>
+      <motion.div variants={rise} className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { icon: Timer, label: 'Elapsed', value: <Elapsed since={startedAt} running={running} /> },
+          { icon: Wrench, label: 'Tool calls', value: String(state.steps.length) },
+          { icon: Brain, label: 'Engine', value: state.live === null ? '—' : state.live ? state.model ?? '' : 'Demo script' },
+          { icon: Coins, label: 'Tokens', value: state.usage ? (state.usage.input + state.usage.output).toLocaleString() : state.live === false ? 'n/a' : '—' },
+        ].map((s) => (
+          <div key={s.label} className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+            <s.icon size={15} className="text-amber-300" />
+            <div className="min-w-0"><SectionLabel>{s.label}</SectionLabel><div className="font-mono text-[13px] text-white truncate">{s.value}</div></div>
           </div>
+        ))}
+      </motion.div>
 
-          <ReactFlow 
-            nodes={agentNodes} 
-            edges={agentEdges}
-            fitView
-          >
-            <Background color="#27272a" gap={20} size={1} />
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+        <Panel variants={rise} className="xl:col-span-3 h-[460px] overflow-hidden">
+          <div className="absolute top-4 left-5 z-10 pointer-events-none">
+            <SectionLabel>Orchestration graph</SectionLabel>
+            <div className="text-[11px] text-zinc-500 mt-1 max-w-xs">{state.activeAgent ? ROLE_DESC[state.activeAgent] : state.status === 'done' ? `Run complete: ${state.visited.length} roles engaged, ${state.steps.length} tool calls.` : 'Idle. Start an investigation to light up the swarm.'}</div>
+          </div>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.35 }} nodesDraggable={false} zoomOnScroll={false} panOnDrag={false} proOptions={{ hideAttribution: true }}>
+            <Background color="rgba(255,255,255,.06)" gap={22} size={1} />
           </ReactFlow>
-        </div>
+        </Panel>
 
-        {/* Dynamic thoughts logs list */}
-        <div className="w-full md:w-96 bg-zinc-950 p-5 flex flex-col justify-between shrink-0 overflow-y-auto">
-          
-          <div className="space-y-6">
-            <div className="border-b border-zinc-800 pb-4">
-              <span className="text-[10px] text-zinc-500 tracking-widest font-bold uppercase block mb-1">Active Swarm Profiles</span>
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Target size={15} className="text-yellow-500" />
-                Agent Roles & System Status
-              </h3>
-            </div>
-
-            {/* List of Swarm Agents */}
-            <div className="space-y-3">
-              {agentsList.map((agent, index) => (
-                <div key={index} className="bg-zinc-900 border border-zinc-800 p-3.5 rounded-md space-y-1">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-white">{agent.name}</span>
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded ${
-                      agent.status === 'MONITORING' 
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}>
-                      {agent.status}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">{agent.desc}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Confidence Trend chart */}
-            <div className="space-y-2 border-t border-zinc-800 pt-4">
-              <span className="text-[9px] text-zinc-500 tracking-wider font-bold block uppercase">Swarm Diagnostics Confidence Timeline</span>
-              <div className="h-24 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={confidenceData} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
-                    <XAxis dataKey="step" stroke="#71717a" fontSize={8} />
-                    <YAxis stroke="#71717a" fontSize={8} />
-                    <Area type="monotone" dataKey="val" stroke="#eab308" fill="#eab308" fillOpacity={0.15} />
-                  </AreaChart>
-                </ResponsiveContainer>
+        <Panel variants={rise} className="xl:col-span-2 p-5 h-[460px] flex flex-col">
+          <SectionLabel>Tool trace</SectionLabel>
+          <div className="font-display text-white text-lg mt-1 mb-3">What the agents did</div>
+          <div className="flex-1 overflow-y-auto pr-1 space-y-3">
+            {state.steps.length === 0 && !running && <div className="text-[12px] text-zinc-500">Every tool call, its owning agent and a one-line result appears here as it happens.</div>}
+            <ToolTrace steps={state.steps} />
+            {state.reasoning && (
+              <div className="mt-3 border-t border-white/[0.06] pt-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-500 mb-1.5"><Brain size={11} /> SUPERVISOR REASONING {state.live ? '(summarised)' : ''}</div>
+                <div className="text-[11.5px] text-zinc-500 italic whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">{state.reasoning}</div>
               </div>
-            </div>
+            )}
           </div>
-          
-          <div className="border-t border-zinc-800 pt-4 mt-6">
-            <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-md text-xs font-mono text-zinc-400 space-y-1">
-              <div className="text-white font-bold flex items-center gap-1.5 mb-1.5">
-                <Clock size={12} className="text-yellow-500" />
-                Session Audit Trails
-              </div>
-              <div className="text-[10px]">&gt; Explorer matched Neo4j dependencies</div>
-              <div className="text-[10px]">&gt; Planner queried Qdrant for JIRA-9821</div>
-              <div className="text-[10px] text-emerald-400">&gt; OPA verified execution command [OK]</div>
-            </div>
-          </div>
-
-        </div>
-
+        </Panel>
       </div>
-    </div>
+
+      <Panel variants={rise} glow="emerald" className="p-6">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <SectionLabel>Root-cause report</SectionLabel>
+            <div className="font-display text-white text-xl mt-1">Supervisor verdict</div>
+          </div>
+          {running && <span className="text-[11px] font-mono ax-shimmer-text">streaming…</span>}
+        </div>
+        <div ref={reportRef} className="max-h-[520px] overflow-y-auto">
+          <AnimatePresence mode="wait">
+            {state.text ? (
+              <motion.div key="r" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><Markdown text={state.text} className="text-[13.5px] leading-relaxed text-zinc-300 max-w-3xl" /></motion.div>
+            ) : (
+              <motion.div key="e" className="text-[12.5px] text-zinc-500">{running ? 'Agents are gathering evidence. The report streams in once the supervisor has enough to commit.' : 'No report yet.'}</motion.div>
+            )}
+          </AnimatePresence>
+          {state.error && <div className="mt-3 text-[12px] text-rose-300 border border-rose-500/20 bg-rose-500/[0.06] rounded-lg px-3 py-2">{state.error}</div>}
+          {state.live === false && state.status === 'done' && <div className="mt-4 text-[11px] text-zinc-500 font-mono">Demo mode: tools ran for real against the twin; the narrative is scripted. Set ANTHROPIC_API_KEY to let Claude drive.</div>}
+        </div>
+      </Panel>
+    </motion.div>
   );
+}
+
+function Elapsed({ since, running }: { since: number; running: boolean }) {
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, [running]);
+  return <>{since ? ((Math.max(now, since) - since) / 1000).toFixed(1) : '0.0'}s</>;
 }

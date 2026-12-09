@@ -1,182 +1,195 @@
 'use client';
+import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ShieldCheck, AlertTriangle, TrendingDown, Activity, Sparkles, ArrowUpRight, RefreshCw, Globe2 } from 'lucide-react';
+import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { useAthena } from '@/lib/store';
+import { useAthenaRun } from '@/lib/useAthenaRun';
+import { INCIDENT, SERVICES } from '@/lib/sim';
+import { Panel, PageHeader, SectionLabel, stagger, rise } from '@/components/ui/Panel';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { Markdown } from '@/components/ui/Markdown';
+import { ToolTrace } from '@/components/copilot/ToolTrace';
+import { cn } from '@/lib/cn';
 
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Activity, 
-  TrendingDown, 
-  Clock, 
-  AlertTriangle, 
-  CheckCircle2, 
-  RefreshCw, 
-  ArrowUpRight 
-} from 'lucide-react';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer 
-} from 'recharts';
+const InfraGlobe = dynamic(() => import('@/components/three/InfraGlobe'), { ssr: false, loading: () => <div className="h-full w-full grid place-items-center text-[11px] font-mono text-zinc-600">initialising twin…</div> });
 
-// Mock historical infrastructure telemetry
-const chartData = [
-  { time: '16:00', load: 42, health: 99.98, savings: 84 },
-  { time: '17:00', load: 45, health: 99.99, savings: 84 },
-  { time: '18:00', load: 58, health: 99.99, savings: 84 },
-  { time: '19:00', load: 72, health: 99.97, savings: 85 },
-  { time: '20:00', load: 88, health: 99.94, savings: 88 },
-  { time: '21:00', load: 94, health: 99.98, savings: 88 },
-  { time: '22:00', load: 61, health: 99.99, savings: 88 },
-];
+const TABS = [
+  { key: 'latency', label: 'Checkout p99', unit: 'ms', color: '#fbbf24' },
+  { key: 'rps', label: 'Throughput', unit: 'req/s', color: '#22d3ee' },
+  { key: 'errors', label: 'Error rate', unit: '%', color: '#fb7185' },
+] as const;
 
 export default function CommandCenterPage() {
-  const [activeTab, setActiveTab] = useState('LOAD');
+  const { snapshot, history, openCopilot } = useAthena();
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('latency');
+  const brief = useAthenaRun();
 
-  const stats = [
-    { label: 'HEALTH SCORE', val: '99.98%', detail: 'Stable, 0 degradation', icon: ShieldCheck, color: 'text-[#10b981]' },
-    { label: 'ACTIVE INCIDENTS', val: '1', detail: '1 operational mitigation', icon: AlertTriangle, color: 'text-rose-500' },
-    { label: 'COST EFFICIENCY', val: '88.4%', detail: '$4,812 potential savings', icon: TrendingDown, color: 'text-yellow-500' },
-    { label: 'RELIABILITY INDEX', val: '99.992%', detail: 'On-track with SLA targets', icon: Activity, color: 'text-amber-400' },
+  useEffect(() => {
+    if (!sessionStorage.getItem('ax-briefed')) {
+      sessionStorage.setItem('ax-briefed', '1');
+      brief.run('briefing');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const db = snapshot.services.find((s) => s.id === 'database-master-01')!;
+  const spark = history.slice(-24);
+  const t = TABS.find((x) => x.key === tab)!;
+
+  const kpis = [
+    { label: 'Health score', value: snapshot.healthScore, decimals: 2, suffix: '%', icon: ShieldCheck, tone: 'emerald' as const, key: 'health', detail: snapshot.stage === 'critical' ? 'SLO burn detected' : 'Within SLO' },
+    { label: 'Active incidents', value: snapshot.activeIncidents, decimals: 0, suffix: '', icon: AlertTriangle, tone: 'rose' as const, key: 'errors', detail: snapshot.activeIncidents ? `${INCIDENT.id} · ${INCIDENT.severity}` : 'Nothing open' },
+    { label: 'Cost efficiency', value: snapshot.costEfficiency, decimals: 1, suffix: '%', icon: TrendingDown, tone: 'amber' as const, key: 'rps', detail: '$4,812/mo savings identified' },
+    { label: 'Throughput', value: snapshot.totalRps, decimals: 0, suffix: '', icon: Activity, tone: 'cyan' as const, key: 'rps', detail: 'req/s across 7 services' },
   ];
+  const toneColor = { emerald: '#34d399', rose: '#fb7185', amber: '#fbbf24', cyan: '#22d3ee' };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-      
-      {/* Welcome Page Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
-        <div>
-          <h1 className="text-xl font-bold text-white tracking-wide">Global Command Center</h1>
-          <p className="text-xs text-zinc-400 mt-1">Cross-cloud operational monitoring, predictive safety, and autonomous healing operators.</p>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button className="bg-zinc-900 border border-zinc-800 px-3.5 py-1.5 rounded-md text-xs hover:bg-zinc-800 hover:text-white transition flex items-center gap-2 text-zinc-300">
-            <RefreshCw size={13} />
-            Force Sync Twin
+    <motion.div variants={stagger} initial="hidden" animate="show" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader
+        icon={Globe2}
+        eyebrow="prod-aws-eks-01 · live"
+        title="Global Command Center"
+        subtitle="Cross-cloud health, predictive safety and policy-guarded self-healing, narrated by an AI supervisor."
+        right={
+          <div className="flex gap-2">
+            <button onClick={() => brief.run('briefing')} className="ax-btn-ghost px-3.5 py-2 text-[12px] flex items-center gap-2"><RefreshCw size={13} className={brief.state.status === 'running' ? 'animate-spin' : ''} />Re-brief</button>
+            <Link href="/reasoning?run=1" className="ax-btn-primary px-4 py-2 text-[12px] flex items-center gap-2"><Sparkles size={14} />Investigate {INCIDENT.id}</Link>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+        <Panel variants={rise} glow="cyan" className="xl:col-span-3 h-[380px] sm:h-[440px] overflow-hidden">
+          <div className="absolute top-5 left-5 z-10 pointer-events-none">
+            <SectionLabel>Digital twin · 3D</SectionLabel>
+            <div className="font-display text-white text-lg mt-1">Service constellation</div>
+            <div className="hidden sm:block text-[11px] text-zinc-500 mt-0.5">Arcs are live dependencies. Pulses speed up under stress. Drag to orbit.</div>
+          </div>
+          <div className="absolute bottom-5 left-5 z-10 flex gap-3 text-[10px] font-mono text-zinc-400 pointer-events-none">
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-400" />healthy</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-400" />degraded</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-400" />critical</span>
+          </div>
+          <div className="hidden sm:block absolute top-5 right-5 z-10 text-right pointer-events-none">
+            <SectionLabel>Postgres IOPS</SectionLabel>
+            <div className={cn('font-mono text-2xl mt-1', (db.iops ?? 0) > 2700 ? 'text-rose-300' : 'text-white')}><AnimatedNumber value={db.iops ?? 0} /> <span className="text-[11px] text-zinc-500">/ 3000</span></div>
+          </div>
+          <div className="absolute inset-0"><InfraGlobe /></div>
+        </Panel>
+
+        <Panel variants={rise} className="xl:col-span-2 p-5 flex flex-col min-h-[300px]">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <SectionLabel>AI shift briefing</SectionLabel>
+              <div className="font-display text-white text-lg mt-1 flex items-center gap-2"><Sparkles size={16} className="text-amber-300" />Athena says</div>
+            </div>
+            {brief.state.live !== null && <span className="text-[10px] font-mono text-zinc-500">{brief.state.live ? brief.state.model : 'demo mode'}</span>}
+          </div>
+          <div className="flex-1 space-y-3">
+            {brief.state.steps.length > 0 && <ToolTrace steps={brief.state.steps} compact />}
+            <AnimatePresence mode="wait">
+              {brief.state.text ? (
+                <motion.div key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><Markdown text={brief.state.text} className="text-[13px] leading-relaxed text-zinc-300" /></motion.div>
+              ) : brief.state.status === 'running' ? (
+                <motion.div key="l" className="space-y-2 pt-1">{[90, 75, 82].map((w, i) => <div key={i} className="h-3 rounded bg-gradient-to-r from-white/5 via-white/10 to-white/5 bg-[length:200%_100%] animate-shimmer" style={{ width: `${w}%` }} />)}</motion.div>
+              ) : brief.state.error ? (
+                <div className="text-[12px] text-rose-300">{brief.state.error}</div>
+              ) : (
+                <button onClick={() => brief.run('briefing')} className="ax-btn-ghost px-3 py-2 text-[12px]">Generate briefing</button>
+              )}
+            </AnimatePresence>
+          </div>
+          <button onClick={() => openCopilot()} className="mt-4 w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-white/[0.07] bg-white/[0.02] text-[12px] text-zinc-500 hover:text-zinc-200 hover:border-amber-400/30 transition">
+            Ask a follow-up… <span className="ax-kbd">⌘J</span>
           </button>
-        </div>
+        </Panel>
       </div>
 
-      {/* Grid: 4 Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, idx) => {
-          const Icon = stat.icon;
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {kpis.map((k) => {
+          const Icon = k.icon;
           return (
-            <div key={idx} className="bg-zinc-950 border border-zinc-800 p-5 rounded-lg flex justify-between items-start shadow-md hover:border-yellow-500/30 transition-all duration-300">
-              <div className="space-y-1">
-                <span className="text-[10px] text-zinc-500 tracking-widest uppercase font-bold block">{stat.label}</span>
-                <span className="text-2xl font-bold text-white tracking-tight">{stat.val}</span>
-                <span className="text-[11px] text-zinc-400 block pt-1">{stat.detail}</span>
+            <Panel key={k.label} variants={rise} glow={k.tone} whileHover={{ y: -3 }} className="p-5 overflow-hidden">
+              <div className="flex justify-between items-start">
+                <div>
+                  <SectionLabel>{k.label}</SectionLabel>
+                  <div className="font-display text-3xl font-semibold text-white mt-2 tracking-tight"><AnimatedNumber value={k.value} decimals={k.decimals} suffix={k.suffix} /></div>
+                  <div className="text-[11px] text-zinc-500 mt-1">{k.detail}</div>
+                </div>
+                <div className="p-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03]" style={{ color: toneColor[k.tone] }}><Icon size={18} /></div>
               </div>
-              <div className={`p-2 rounded bg-zinc-900 ${stat.color}`}>
-                <Icon size={18} />
+              <div className="h-10 -mx-5 -mb-5 mt-3 opacity-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={spark}>
+                    <defs><linearGradient id={`sp-${k.label}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={toneColor[k.tone]} stopOpacity={0.35} /><stop offset="1" stopColor={toneColor[k.tone]} stopOpacity={0} /></linearGradient></defs>
+                    <Area type="monotone" dataKey={k.key} stroke={toneColor[k.tone]} strokeWidth={1.5} fill={`url(#sp-${k.label})`} isAnimationActive={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-            </div>
+            </Panel>
           );
         })}
       </div>
 
-      {/* System Ingestion Charts & Incident Log Columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Main Chart Card */}
-        <div className="lg:col-span-2 bg-zinc-950 border border-zinc-800 rounded-lg p-5 flex flex-col justify-between shadow-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4 mb-4">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <Panel variants={rise} className="xl:col-span-2 p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h3 className="font-bold text-sm text-white">System Throughput & Scaling Trends</h3>
-              <p className="text-[11px] text-zinc-400 mt-0.5">Real-time aggregate computing loads and cluster optimization patterns.</p>
+              <SectionLabel>Telemetry stream · 3s</SectionLabel>
+              <div className="font-display text-white text-lg mt-1">Live signal</div>
             </div>
-            
-            <div className="flex gap-1.5 bg-zinc-900 p-1 rounded-md border border-zinc-800 text-[10px] self-start sm:self-auto">
-              <button 
-                onClick={() => setActiveTab('LOAD')}
-                className={`px-2.5 py-1 rounded transition-colors ${activeTab === 'LOAD' ? 'bg-yellow-500 text-black font-semibold' : 'text-zinc-400 hover:text-white'}`}
-              >
-                CPU Load %
-              </button>
-              <button 
-                onClick={() => setActiveTab('SAVINGS')}
-                className={`px-2.5 py-1 rounded transition-colors ${activeTab === 'SAVINGS' ? 'bg-yellow-500 text-black font-semibold' : 'text-zinc-400 hover:text-white'}`}
-              >
-                Cost Savings
-              </button>
+            <div className="relative flex gap-1 p-1 rounded-xl border border-white/[0.07] bg-black/30 text-[11px]">
+              {TABS.map((x) => (
+                <button key={x.key} onClick={() => setTab(x.key)} className={cn('relative px-3 py-1.5 rounded-lg transition-colors', tab === x.key ? 'text-black font-semibold' : 'text-zinc-400 hover:text-white')}>
+                  {tab === x.key && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-lg bg-amber-400" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />}
+                  <span className="relative">{x.label}</span>
+                </button>
+              ))}
             </div>
           </div>
-
-          <div className="h-64 w-full">
+          <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorYellow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#eab308" stopOpacity={0.25}/>
-                    <stop offset="95%" stopColor="#eab308" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                <XAxis dataKey="time" stroke="#71717a" fontSize={10} />
-                <YAxis stroke="#71717a" fontSize={10} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#09090b', border: '1px solid #27272a', borderRadius: '4px' }}
-                  labelStyle={{ color: '#fff', fontSize: '10px' }}
-                  itemStyle={{ fontSize: '11px' }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey={activeTab === 'LOAD' ? 'load' : 'savings'} 
-                  stroke="#eab308" 
-                  fillOpacity={1} 
-                  fill="url(#colorYellow)" 
-                />
+              <AreaChart data={history} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
+                <defs><linearGradient id="mainfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.color} stopOpacity={0.35} /><stop offset="1" stopColor={t.color} stopOpacity={0} /></linearGradient></defs>
+                <CartesianGrid strokeDasharray="2 6" stroke="rgba(255,255,255,.06)" vertical={false} />
+                <XAxis dataKey="t" tickFormatter={(v) => new Date(v).toISOString().slice(14, 19)} stroke="#52525b" fontSize={10} tickLine={false} axisLine={false} minTickGap={40} />
+                <YAxis stroke="#52525b" fontSize={10} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={{ background: 'rgba(8,9,14,.95)', border: '1px solid rgba(255,255,255,.1)', borderRadius: 12, fontSize: 11 }} labelFormatter={(v) => new Date(v as number).toISOString().slice(11, 19) + ' UTC'} formatter={(v) => [`${v} ${t.unit}`, t.label]} />
+                <Area type="monotone" dataKey={tab} stroke={t.color} strokeWidth={2} fill="url(#mainfill)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Panel>
 
-        {/* Incidents Board Side Panel */}
-        <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-5 flex flex-col justify-between shadow-md">
-          <div className="border-b border-zinc-800 pb-4 mb-4">
-            <h3 className="font-bold text-sm text-white">Active Remediation Logs</h3>
-            <p className="text-[11px] text-zinc-400 mt-0.5">Automated recovery operations in progress.</p>
+        <Panel variants={rise} className="p-5">
+          <SectionLabel>Service matrix</SectionLabel>
+          <div className="font-display text-white text-lg mt-1 mb-3">Fleet status</div>
+          <div className="space-y-1">
+            {snapshot.services.map((s) => {
+              const def = SERVICES.find((d) => d.id === s.id)!;
+              const color = s.health === 'critical' ? 'bg-rose-400' : s.health === 'degraded' ? 'bg-amber-400' : 'bg-emerald-400';
+              return (
+                <button key={s.id} onClick={() => openCopilot(`How is ${s.id} doing right now?`)} className="w-full group flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-white/[0.04] transition text-left">
+                  <span className="relative flex h-2 w-2">{s.health !== 'healthy' && <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-70 animate-ping', color)} />}<span className={cn('relative h-2 w-2 rounded-full', color)} /></span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12px] text-zinc-200 font-mono truncate">{s.id}</div>
+                    <div className="h-1 mt-1 rounded-full bg-white/5 overflow-hidden"><motion.div className={cn('h-full rounded-full', color)} animate={{ width: `${s.cpu}%` }} transition={{ type: 'spring', stiffness: 60 }} /></div>
+                  </div>
+                  <div className="text-right font-mono">
+                    <div className="text-[11px] text-white">{s.latencyP99}<span className="text-zinc-600">ms</span></div>
+                    <div className="text-[10px] text-zinc-500">{def.kind}</div>
+                  </div>
+                  <ArrowUpRight size={12} className="text-zinc-600 opacity-0 group-hover:opacity-100 transition" />
+                </button>
+              );
+            })}
           </div>
-
-          <div className="flex-1 space-y-3 overflow-y-auto pr-1">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-md p-4 space-y-3">
-              <div className="flex justify-between items-start">
-                <span className="bg-rose-500/10 text-rose-400 text-[9px] font-bold px-2 py-0.5 rounded border border-rose-500/20">
-                  P1 CRITICAL
-                </span>
-                <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                  <Clock size={10} />
-                  3m active
-                </span>
-              </div>
-              <div className="space-y-1">
-                <div className="font-bold text-xs text-white">Postgres DB Saturation</div>
-                <div className="text-[11px] text-zinc-400 leading-relaxed">
-                  Disk wait is spiking under checkout-service routes. Remediation operator executing IOPS scaling module.
-                </div>
-              </div>
-              <div className="border-t border-zinc-800 pt-2 flex items-center justify-between text-[10px]">
-                <span className="text-yellow-500 font-semibold">STATUS: SCALING LIMITS</span>
-                <a href="/incidents" className="text-zinc-400 hover:text-white flex items-center gap-0.5">
-                  Inspect Blast
-                  <ArrowUpRight size={10} />
-                </a>
-              </div>
-            </div>
-
-            <div className="border border-zinc-800/50 bg-zinc-950 rounded-md p-3 flex items-center gap-3 text-xs text-zinc-400">
-              <CheckCircle2 size={16} className="text-emerald-500" />
-              <div>
-                <div className="font-bold text-zinc-200">Scale replica count prod-aws-eks-01</div>
-                <div className="text-[10px] text-zinc-500">Autonomous recovery success • 2h ago</div>
-              </div>
-            </div>
-          </div>
-        </div>
+        </Panel>
       </div>
-    </div>
+    </motion.div>
   );
 }
