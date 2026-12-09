@@ -1,156 +1,99 @@
 'use client';
-
-import React, { useState } from 'react';
-import ReactFlow, { 
-  Background, 
-  Controls, 
-  Node, 
-  Edge 
-} from 'reactflow';
+import { useState } from 'react';
+import ReactFlow, { Background, Controls, type Edge, type Node } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { 
-  GitBranch, 
-  Search, 
-  Database, 
-  User2, 
-  Network, 
-  LayoutList 
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { GitBranch, Search, Users, Server, Database, Cloud, Sparkles } from 'lucide-react';
+import { useAthena } from '@/lib/store';
+import { SERVICES } from '@/lib/sim';
+import { nodeTypes, type GlowNodeData } from '@/components/flow/GlowNode';
+import { Panel, PageHeader, SectionLabel, stagger, rise } from '@/components/ui/Panel';
+import { cn } from '@/lib/cn';
 
-const graphNodes: Node[] = [
-  { 
-    id: '1', 
-    data: { label: 'checkout-service (K8s Pod)' }, 
-    position: { x: 250, y: 0 },
-    style: { background: '#09090b', border: '1px solid #eab308', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: '2', 
-    data: { label: 'billing-service (K8s Pod)' }, 
-    position: { x: 100, y: 120 },
-    style: { background: '#09090b', border: '1px solid #10b981', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: '3', 
-    data: { label: 'database-master-01 (RDS Postgres)' }, 
-    position: { x: 400, y: 120 },
-    style: { background: '#1c1917', border: '1px solid #ef4444', color: '#fca5a5', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: '4', 
-    data: { label: 'AWS VPC us-east-1' }, 
-    position: { x: 250, y: 240 },
-    style: { background: '#09090b', border: '1px solid #71717a', color: '#fff', borderRadius: '6px', fontSize: '11px' } 
-  },
-  { 
-    id: '5', 
-    data: { label: 'Transactions Dev Team' }, 
-    position: { x: 450, y: 0 },
-    style: { background: '#09090b', border: '1px solid #a855f7', color: '#e9d5ff', borderRadius: '6px', fontSize: '11px' } 
-  }
-];
+const REL = {
+  depends_on: { color: '#fbbf24', desc: 'Runtime network dependency' },
+  owned_by: { color: '#a78bfa', desc: 'Accountable team' },
+  hosted_in: { color: '#71717a', desc: 'Network / cloud placement' },
+} as const;
+type Rel = keyof typeof REL;
 
-const graphEdges: Edge[] = [
-  { id: 'e1-2', source: '1', target: '2', label: 'depends_on', style: { stroke: '#eab308' }, labelStyle: { fill: '#a1a1aa', fontSize: '8px', fontFamily: 'mono' } },
-  { id: 'e2-3', source: '2', target: '3', label: 'triggers', style: { stroke: '#10b981' }, labelStyle: { fill: '#a1a1aa', fontSize: '8px', fontFamily: 'mono' } },
-  { id: 'e3-4', source: '3', target: '4', label: 'hosts', style: { stroke: '#71717a' }, labelStyle: { fill: '#a1a1aa', fontSize: '8px', fontFamily: 'mono' } },
-  { id: 'e1-5', source: '1', target: '5', label: 'owned_by', style: { stroke: '#a855f7' }, labelStyle: { fill: '#a1a1aa', fontSize: '8px', fontFamily: 'mono' } }
-];
+const TEAMS = Array.from(new Set(SERVICES.map((s) => s.team)));
+
+function layout() {
+  const nodes: Node<GlowNodeData>[] = [];
+  const edges: (Edge & { rel: Rel })[] = [];
+  SERVICES.forEach((s, i) => {
+    nodes.push({ id: s.id, type: 'glow', position: { x: (i % 4) * 230, y: 140 + Math.floor(i / 4) * 170 }, data: { label: s.id, sub: s.runtime, tone: s.kind === 'database' ? 'rose' : s.kind === 'gateway' ? 'amber' : 'cyan', icon: s.kind === 'database' ? Database : Server } });
+    s.dependsOn.forEach((d) => edges.push({ id: `${s.id}>${d}`, source: s.id, target: d, rel: 'depends_on', label: 'depends_on' }));
+    edges.push({ id: `${s.id}>team`, source: `team:${s.team}`, target: s.id, rel: 'owned_by', label: 'owned_by' });
+    edges.push({ id: `${s.id}>vpc`, source: s.id, target: 'vpc', rel: 'hosted_in' });
+  });
+  TEAMS.map((t) => {
+    const owned = SERVICES.map((s, j) => ({ s, j })).filter((x) => x.s.team === t);
+    return { t, x: owned.reduce((a, x) => a + (x.j % 4) * 230, 0) / owned.length };
+  })
+    .sort((a, b) => a.x - b.x)
+    .forEach(({ t }, i) => nodes.push({ id: `team:${t}`, type: 'glow', position: { x: i * 200 - 160, y: -60 }, data: { label: t, sub: 'team', tone: 'violet', icon: Users } }));
+  nodes.push({ id: 'vpc', type: 'glow', position: { x: 340, y: 520 }, data: { label: 'AWS VPC us-east-1', sub: 'vpc-0a1c…', tone: 'zinc', icon: Cloud } });
+  return { nodes, edges };
+}
+const GRAPH = layout();
 
 export default function KnowledgeGraphPage() {
-  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const { openCopilot } = useAthena();
+  const [filter, setFilter] = useState('');
+  const [rels, setRels] = useState<Record<Rel, boolean>>({ depends_on: true, owned_by: true, hosted_in: false });
+  const [ask, setAsk] = useState('');
+
+  const f = filter.trim().toLowerCase();
+  const match = (id: string) => !f || id.toLowerCase().includes(f);
+  const visibleEdges = GRAPH.edges.filter((e) => rels[e.rel]);
+  const nodes = GRAPH.nodes.map((n) => ({ ...n, data: { ...n.data, active: !!f && match(n.id) }, style: { opacity: f && !match(n.id) && !visibleEdges.some((e) => (e.source === n.id && match(e.target)) || (e.target === n.id && match(e.source))) ? 0.25 : 1 } }));
+  const edges: Edge[] = visibleEdges.map((e) => {
+    const hot = !!f && (match(e.source) || match(e.target));
+    return { ...e, animated: e.rel === 'depends_on', style: { stroke: REL[e.rel].color, strokeOpacity: f && !hot ? 0.15 : 0.75, strokeWidth: hot ? 2.2 : 1.2 }, labelStyle: { fill: '#a1a1aa', fontSize: 9, fontFamily: 'var(--font-mono)' }, labelBgStyle: { fill: '#0a0b11' } };
+  });
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden font-sans">
-      
-      {/* Top Filter Bar */}
-      <div className="h-auto md:h-14 border-b border-zinc-800 bg-zinc-950 flex flex-col md:flex-row md:items-center justify-between px-6 py-4 md:py-0 select-none shrink-0 font-mono text-xs gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-6 gap-y-2">
-          <div className="flex items-center gap-2 text-white">
-            <GitBranch size={14} className="text-yellow-500" />
-            <span className="font-bold">Neo4j Dependency Graph</span>
-          </div>
-          <span className="text-zinc-700 hidden sm:inline">|</span>
-          <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-md text-xs">
-            <Search size={12} />
-            <input 
-              type="text" 
-              placeholder="Filter nodes by relation..." 
-              className="bg-transparent border-none outline-none text-zinc-300 placeholder-zinc-600 w-44" 
-            />
-          </div>
-        </div>
+    <motion.div variants={stagger} initial="hidden" animate="show" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader icon={GitBranch} eyebrow="dependency · ownership · placement" title="Knowledge Graph" subtitle={`${GRAPH.nodes.length} entities and ${GRAPH.edges.length} relations describing how prod-aws-eks-01 fits together. The agents query this graph during every investigation.`} />
 
-        <div>
-          <span className="text-zinc-400">ACTIVE RELATIONS SYNCED:</span>
-          <span className="text-yellow-500 font-bold ml-1">42 Edges</span>
-        </div>
-      </div>
+      <motion.form variants={rise} onSubmit={(e) => { e.preventDefault(); if (ask.trim()) openCopilot(ask.trim()); }} className="relative">
+        <Sparkles size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-amber-300" />
+        <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ask the graph in plain English: “what breaks if redis-cache goes down?”" className="w-full rounded-2xl border border-white/10 bg-white/[0.03] pl-11 pr-28 py-3.5 text-[13px] text-white placeholder-zinc-600 outline-none focus:border-amber-400/40 focus:shadow-[0_0_0_4px_rgba(251,191,36,.08)] transition" />
+        <button className="absolute right-2 top-1/2 -translate-y-1/2 ax-btn-primary px-4 py-2 text-[12px]">Ask Athena</button>
+      </motion.form>
 
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        
-        {/* React Flow Workspace Canvas */}
-        <div className="flex-1 h-[350px] md:h-full bg-[#050507] relative border-b md:border-b-0 md:border-r border-zinc-800 min-h-[300px]">
-          <ReactFlow 
-            nodes={graphNodes} 
-            edges={graphEdges}
-            fitView
-          >
-            <Background color="#27272a" gap={20} size={1} />
-            <Controls />
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-5">
+        <Panel variants={rise} className="xl:col-span-3 h-[600px] overflow-hidden">
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.15 }} proOptions={{ hideAttribution: true }}>
+            <Background color="rgba(255,255,255,.06)" gap={22} size={1} />
+            <Controls showInteractive={false} />
           </ReactFlow>
-        </div>
-
-        {/* Selected Component Properties Sheet */}
-        <div className="w-full md:w-80 bg-zinc-950 p-5 flex flex-col justify-between shrink-0 overflow-y-auto">
-          <div className="space-y-6">
-            <div className="border-b border-zinc-800 pb-4">
-              <span className="text-[10px] text-zinc-500 tracking-widest font-bold uppercase block mb-1">Graph Metadata</span>
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <LayoutList size={15} className="text-yellow-500" />
-                Topological Relations
-              </h3>
-            </div>
-
-            {/* Relation definitions info sheet */}
-            <div className="space-y-4 text-xs">
-              <div className="space-y-2">
-                <span className="text-[9px] text-zinc-500 tracking-wider font-bold block uppercase">Edge Relation Keys</span>
-                <div className="space-y-2 text-zinc-400">
-                  <div className="flex items-center gap-3">
-                    <span className="h-2 w-2 rounded-full bg-yellow-500"></span>
-                    <div>
-                      <span className="font-bold text-zinc-200 block">depends_on</span>
-                      <span className="text-[10px] text-zinc-500">Service network dependency calls</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-                    <div>
-                      <span className="font-bold text-zinc-200 block">triggers</span>
-                      <span className="text-[10px] text-zinc-500">Event mutations or alerts triggers</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="h-2 w-2 rounded-full bg-purple-500"></span>
-                    <div>
-                      <span className="font-bold text-zinc-200 block">owned_by</span>
-                      <span className="text-[10px] text-zinc-500">Organization or development team</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+        </Panel>
+        <Panel variants={rise} className="p-5 space-y-6">
+          <div>
+            <SectionLabel>Highlight</SectionLabel>
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+              <Search size={13} className="text-zinc-500" />
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="entity, e.g. postgres" className="bg-transparent outline-none text-[12px] text-white placeholder-zinc-600 w-full" />
             </div>
           </div>
-
-          <div className="border-t border-zinc-800 pt-4 mt-6">
-            <button className="w-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-white py-2 rounded-md text-xs font-semibold transition">
-              Refresh Graph Database
-            </button>
+          <div>
+            <SectionLabel>Relations</SectionLabel>
+            <div className="mt-2 space-y-2">
+              {(Object.keys(REL) as Rel[]).map((r) => (
+                <button key={r} onClick={() => setRels((s) => ({ ...s, [r]: !s[r] }))} className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition', rels[r] ? 'border-white/10 bg-white/[0.04]' : 'border-transparent opacity-50')}>
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: REL[r].color, boxShadow: `0 0 8px ${REL[r].color}` }} />
+                  <div><div className="font-mono text-[12px] text-zinc-200">{r}</div><div className="text-[10.5px] text-zinc-500">{REL[r].desc}</div></div>
+                  <span className="ml-auto text-[10px] font-mono text-zinc-500">{GRAPH.edges.filter((e) => e.rel === r).length}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
+          <div className="text-[11px] text-zinc-500 leading-relaxed">The graph is the same one the Explorer agent reads through <code className="font-mono text-cyan-200">get_service_dependencies</code>, so what you see here is what the AI reasons over.</div>
+        </Panel>
       </div>
-    </div>
+    </motion.div>
   );
 }
