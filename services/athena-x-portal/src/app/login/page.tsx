@@ -18,8 +18,16 @@ export default function LoginPage() {
 
   const next = () => {
     const n = new URLSearchParams(window.location.search).get('next') || '/';
-    // Only allow same-site paths, never an absolute URL (open-redirect defence).
-    return n.startsWith('/') && !n.startsWith('//') ? n : '/';
+    // Open-redirect defence: resolve the value against our own origin and only
+    // follow it if it stays on this site. Browsers treat "\" like "/", so a
+    // prefix check alone would let "/\evil.com" through.
+    if (!n.startsWith('/') || n.includes('\\')) return '/';
+    try {
+      const url = new URL(n, window.location.origin);
+      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : '/';
+    } catch {
+      return '/';
+    }
   };
 
   useEffect(() => {
