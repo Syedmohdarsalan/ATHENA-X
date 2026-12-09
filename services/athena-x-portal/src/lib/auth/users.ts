@@ -4,10 +4,11 @@
  * `npm run hash-password`.
  *
  * Demo accounts exist only when no real users are configured AND either we are
- * in development or ATHENA_DEMO_ACCOUNTS=true (for a public portfolio demo).
+ * in development, ATHENA_DEMO_ACCOUNTS=true, or public demo mode (see session.ts).
  */
 import type { Role, SessionUser } from './roles';
 import { verifyPassword } from './password';
+import { publicDemoMode } from './session';
 
 interface StoredUser extends SessionUser { passwordHash: string }
 
@@ -30,7 +31,7 @@ function configuredUsers(): StoredUser[] {
 }
 
 export function demoAccountsEnabled() {
-  return configuredUsers().length === 0 && (process.env.NODE_ENV !== 'production' || process.env.ATHENA_DEMO_ACCOUNTS === 'true');
+  return configuredUsers().length === 0 && (process.env.NODE_ENV !== 'production' || process.env.ATHENA_DEMO_ACCOUNTS === 'true' || publicDemoMode());
 }
 
 export function demoAccounts() {

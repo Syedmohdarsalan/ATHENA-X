@@ -5,7 +5,7 @@ import { Lock, Mail, ArrowRight, ShieldCheck, Eye, EyeOff, Info } from 'lucide-r
 import { AthenaMark } from '@/components/shell/Logo';
 import { useAthena } from '@/lib/store';
 
-type MeResponse = { user: unknown; configured: boolean; demoAccounts: { email: string; role: string }[]; demoPassword: string | null };
+type MeResponse = { user: unknown; configured: boolean; publicDemo?: boolean; demoAccounts: { email: string; role: string }[]; demoPassword: string | null };
 
 export default function LoginPage() {
   const setUser = useAthena((s) => s.setUser);
@@ -105,6 +105,9 @@ export default function LoginPage() {
 
           {meta && !meta.configured && (
             <div className="mt-6 text-[13px] text-amber-200 border border-amber-400/25 bg-amber-400/[0.06] rounded-lg px-3 py-2.5">This server has no AUTH_SECRET, so sign-in is disabled. Set it in the environment and redeploy.</div>
+          )}
+          {meta?.publicDemo && (
+            <p className="mt-6 text-[12px] text-zinc-500">Public demo: everything here is simulated. Set <code className="font-mono text-zinc-400">AUTH_SECRET</code> to run it with private accounts.</p>
           )}
           {meta && meta.demoAccounts.length > 0 && (
             <div className="mt-8 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
